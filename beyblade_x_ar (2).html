@@ -1,0 +1,2196 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>BEYBLADE X AR 裁判計分系統</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Orbitron (賽博龐克數字) & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #050811;
+      font-family: 'Noto Sans TC', sans-serif;
+      color: #f8fafc;
+    }
+
+    .font-orbitron {
+      font-family: 'Orbitron', sans-serif;
+    }
+
+    /* 賽博龐克競技場預設背景 (無鏡頭時顯示) */
+    .cyber-arena-bg {
+      background:
+        radial-gradient(circle at 50% 48%, rgba(0, 240, 255, 0.14) 0%, rgba(15, 23, 42, 0.85) 55%, #050811 100%),
+        linear-gradient(rgba(0, 240, 255, 0.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 240, 255, 0.06) 1px, transparent 1px);
+      background-size: 100% 100%, 40px 40px, 40px 40px;
+    }
+
+    /* 毛玻璃面板 */
+    .hud-glass {
+      background: rgba(10, 16, 30, 0.72);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+    }
+
+    .hud-blue-glow {
+      border-color: rgba(0, 240, 255, 0.55);
+      box-shadow: 0 0 20px rgba(0, 240, 255, 0.2), inset 0 0 12px rgba(0, 240, 255, 0.12);
+    }
+
+    .hud-red-glow {
+      border-color: rgba(255, 42, 85, 0.55);
+      box-shadow: 0 0 20px rgba(255, 42, 85, 0.2), inset 0 0 12px rgba(255, 42, 85, 0.12);
+    }
+
+    /* 倒數大字衝擊動畫 */
+    @keyframes countPop {
+      0% {
+        transform: scale(2.4);
+        opacity: 0;
+        filter: blur(8px);
+      }
+      25% {
+        transform: scale(0.95);
+        opacity: 1;
+        filter: blur(0px);
+      }
+      80% {
+        transform: scale(1.04);
+        opacity: 1;
+      }
+      100% {
+        transform: scale(0.85);
+        opacity: 0;
+      }
+    }
+
+    .animate-count-pop {
+      animation: countPop 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* 勝利橫幅彈出動畫 */
+    @keyframes bannerSlash {
+      0% {
+        transform: scaleX(0) skewX(-12deg);
+        opacity: 0;
+      }
+      20% {
+        transform: scaleX(1.05) skewX(-12deg);
+        opacity: 1;
+      }
+      85% {
+        transform: scaleX(1) skewX(-12deg);
+        opacity: 1;
+      }
+      100% {
+        transform: scaleX(1.1) skewX(-12deg);
+        opacity: 0;
+      }
+    }
+
+    .animate-banner-slash {
+      animation: bannerSlash 1.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* 螢幕震動特效 (爆裂 / 極限勝利時觸發) */
+    @keyframes screenShake {
+      0%, 100% { transform: translate(0, 0) rotate(0deg); }
+      15% { transform: translate(-8px, 6px) rotate(-0.8deg); }
+      30% { transform: translate(8px, -6px) rotate(0.8deg); }
+      45% { transform: translate(-6px, -4px) rotate(-0.5deg); }
+      60% { transform: translate(6px, 4px) rotate(0.5deg); }
+      75% { transform: translate(-3px, 2px) rotate(0deg); }
+    }
+
+    .shake-active {
+      animation: screenShake 0.45s ease-in-out;
+    }
+
+    /* 按鈕微互動 */
+    .finish-btn {
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+    .finish-btn:active {
+      transform: scale(0.93);
+      filter: brightness(1.25);
+    }
+
+    /* 隱藏捲軸但保留滾動 */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* 錄影紅點閃爍 */
+    @keyframes recBlink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.2; }
+    }
+    .rec-dot {
+      animation: recBlink 1.1s infinite;
+    }
+
+    /* 橫屏高度緊湊優化 */
+    @media (orientation: landscape) and (max-height: 520px) {
+      .landscape-compact-header { padding-top: 0.2rem; gap: 0.2rem; }
+      .landscape-compact-footer { padding-bottom: 0.2rem; gap: 0.2rem; }
+      .landscape-score-card { padding-top: 0.2rem; padding-bottom: 0.2rem; }
+      .landscape-score-num { font-size: 1.75rem; line-height: 1; }
+      .landscape-pad-btn { padding-top: 0.25rem; padding-bottom: 0.25rem; }
+    }
+
+    /* 極簡隱身模式 (隱藏非必要面板以最大化鏡頭視野) */
+    .hud-minimized .hud-collapsible {
+      opacity: 0.15;
+      transform: scale(0.95);
+      pointer-events: auto;
+    }
+    .hud-minimized .hud-collapsible:hover,
+    .hud-minimized .hud-collapsible:active {
+      opacity: 0.95;
+    }
+  </style>
+</head>
+<body class="relative w-full h-full overflow-hidden select-none">
+
+  <!-- 主容器 (用於震動效果) -->
+  <div id="appRoot" class="relative w-full h-full flex flex-col justify-between overflow-hidden cyber-arena-bg">
+
+    <!-- 直屏提醒橫幅 (可點擊關閉，建議橫屏獲得最佳鏡頭視野) -->
+    <div id="portraitNotice" class="hidden portrait:flex fixed top-14 left-1/2 -translate-x-1/2 z-40 items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-500/95 text-slate-950 text-xs font-black shadow-lg">
+      <span>📱🔄 建議將手機橫放以獲得最佳鏡頭視野</span>
+      <button id="btnDismissPortrait" class="ml-1 px-1.5 py-0.5 rounded bg-black/20 text-[10px]">✕</button>
+    </div>
+
+    <!-- 1. 實時鏡頭畫面層 (Video Background) -->
+    <video id="cameraFeed" autoplay playsinline muted class="absolute inset-0 w-full h-full object-cover z-0 hidden"></video>
+
+    <!-- 鏡頭暗角遮罩，確保 HUD 文字在任何光線下清晰可讀 -->
+    <div class="absolute inset-0 pointer-events-none z-0 bg-gradient-to-b from-black/55 via-transparent to-black/70"></div>
+
+    <!-- 2. 全螢幕特效畫布層 (粒子動畫: 爆裂碎片、金色閃電、彩帶) -->
+    <canvas id="fxCanvas" class="absolute inset-0 w-full h-full z-20 pointer-events-none"></canvas>
+
+    <!-- 3. 頂部超薄緊湊 HUD 狀態列 & 記分板 (大幅縮小，最大化戰鬥盤視野) -->
+    <header class="relative z-10 w-full px-1.5 pt-1 sm:px-3 sm:pt-1.5 flex flex-col gap-1 landscape-compact-header">
+      <!-- 迷你控制工具列 -->
+      <div class="flex items-center justify-between gap-1 hud-glass rounded-lg px-2 py-0.5">
+        <div class="flex items-center gap-1 sm:gap-1.5">
+          <span class="inline-flex items-center justify-center px-1.5 py-0.5 rounded bg-gradient-to-r from-cyan-500 to-blue-600 font-orbitron font-black text-[10px] sm:text-xs tracking-wider text-black">
+            BEYBLADE X
+          </span>
+          <span id="targetBadge" class="text-[10px] font-bold text-amber-300 bg-amber-500/15 border border-amber-400/40 px-1.5 py-0.5 rounded">
+            4分制
+          </span>
+          <span id="roundBadge" class="text-[10px] text-slate-300 font-orbitron">
+            R1
+          </span>
+          <!-- 錄影狀態指示燈 -->
+          <span id="recIndicator" class="hidden inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-rose-600/30 border border-rose-500/70 text-[9px] font-orbitron font-bold text-rose-300">
+            <span class="w-1.5 h-1.5 rounded-full bg-rose-500 rec-dot"></span> REC
+          </span>
+        </div>
+
+        <!-- 緊湊功能按鈕群組 -->
+        <div class="flex items-center gap-1">
+          <!-- 分享 / 下載手機版 App -->
+          <button id="btnOpenShare" title="分享連結或下載手機版 App" class="px-1.5 py-1 rounded bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-400/60 text-emerald-200 text-[10px] sm:text-xs font-bold flex items-center gap-1 transition">
+            <span>📲</span>
+            <span class="hidden sm:inline">分享/下載App</span>
+          </button>
+
+          <!-- 精彩回放按鈕 -->
+          <button id="btnOpenReplay" disabled title="觀看本回合精彩回放與下載" class="disabled:opacity-40 px-1.5 py-1 rounded bg-rose-950/90 hover:bg-rose-900 border border-rose-400/60 text-rose-200 text-[10px] sm:text-xs font-bold flex items-center gap-1 transition">
+            <span>🎬</span>
+            <span class="hidden sm:inline">回放</span>
+          </button>
+
+          <!-- 鏡頭切換 -->
+          <button id="btnToggleCam" title="開啟/關閉鏡頭" class="p-1 rounded bg-slate-800/80 hover:bg-slate-700 border border-slate-600/60 text-cyan-300 text-[10px] sm:text-xs font-bold flex items-center gap-1 transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+            <span id="camStatusText" class="hidden md:inline">鏡頭</span>
+          </button>
+
+          <!-- 鏡頭翻轉 (前後鏡) -->
+          <button id="btnSwitchFacing" title="切換前後鏡頭" class="hidden p-1 rounded bg-slate-800/80 hover:bg-slate-700 border border-slate-600/60 text-slate-200 text-xs font-bold transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+          </button>
+
+          <!-- 一鍵半透明隱身 HUD (不擋鏡頭) -->
+          <button id="btnToggleHudFade" title="半透明隱身面板以放大鏡頭視野" class="p-1 rounded bg-slate-800/80 hover:bg-slate-700 border border-slate-600/60 text-amber-200 text-xs font-bold transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+          </button>
+
+          <!-- 全螢幕橫屏鎖定按鈕 -->
+          <button id="btnFullscreen" title="全螢幕橫屏模式" class="p-1 rounded bg-slate-800/80 hover:bg-slate-700 border border-slate-600/60 text-cyan-200 text-xs font-bold transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
+          </button>
+
+          <!-- 英語裁判播報節奏切換 -->
+          <button id="btnToggleLang" title="切換英語播報節奏" class="px-1.5 py-1 rounded bg-indigo-950/90 hover:bg-indigo-900 border border-indigo-400/50 text-indigo-200 text-[10px] font-bold flex items-center gap-0.5 transition">
+            <span>🔊</span>
+            <span id="langLabel" class="hidden sm:inline">EN標準</span>
+          </button>
+
+          <!-- 對戰紀錄按鈕 -->
+          <button id="btnOpenLog" title="對戰紀錄" class="p-1 rounded bg-slate-800/80 hover:bg-slate-700 border border-slate-600/60 text-slate-200 text-xs font-bold transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+          </button>
+
+          <!-- 設定按鈕 -->
+          <button id="btnOpenSettings" title="比賽設定" class="p-1 rounded bg-slate-800/80 hover:bg-slate-700 border border-slate-600/60 text-amber-300 text-xs font-bold transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- 迷你雙人記分板 (藍方 vs 紅方，緊湊不遮視野) -->
+      <div class="hud-collapsible transition-all duration-200 grid grid-cols-11 items-center gap-1 sm:gap-2">
+        <!-- 玩家 1 (左 / 藍角) -->
+        <div class="col-span-5 hud-glass hud-blue-glow rounded-xl px-2 py-1 sm:px-3 sm:py-1 landscape-score-card flex items-center justify-between relative overflow-hidden">
+          <div class="absolute left-0 top-0 bottom-0 w-1 bg-cyan-400"></div>
+          <div class="min-w-0 pr-1">
+            <div id="p1NameDisplay" class="text-xs sm:text-sm font-black text-white truncate">Blader A</div>
+            <div id="p1Dots" class="flex gap-0.5 mt-0.5"></div>
+          </div>
+          <div id="p1ScoreDisplay" class="font-orbitron text-2xl sm:text-3xl landscape-score-num font-black text-cyan-300 drop-shadow-[0_0_8px_rgba(0,240,255,0.8)]">
+            0
+          </div>
+        </div>
+
+        <!-- 中央 VS 標誌 -->
+        <div class="col-span-1 flex flex-col items-center justify-center">
+          <span class="font-orbitron font-black text-[10px] sm:text-xs italic text-amber-300">
+            VS
+          </span>
+        </div>
+
+        <!-- 玩家 2 (右 / 紅角) -->
+        <div class="col-span-5 hud-glass hud-red-glow rounded-xl px-2 py-1 sm:px-3 sm:py-1 landscape-score-card flex items-center justify-between relative overflow-hidden">
+          <div class="absolute right-0 top-0 bottom-0 w-1 bg-rose-500"></div>
+          <div id="p2ScoreDisplay" class="font-orbitron text-2xl sm:text-3xl landscape-score-num font-black text-rose-400 drop-shadow-[0_0_8px_rgba(255,42,85,0.8)]">
+            0
+          </div>
+          <div class="min-w-0 pl-1 text-right">
+            <div id="p2NameDisplay" class="text-xs sm:text-sm font-black text-white truncate">Blader B</div>
+            <div id="p2Dots" class="flex justify-end gap-0.5 mt-0.5"></div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- 4. 中央主互動區 (精巧發射按鈕 / 倒數顯示 / 勝利方式大字報) -->
+    <main class="relative z-10 flex-1 flex flex-col items-center justify-center px-4 pointer-events-none">
+      
+      <!-- 迷你狀態提示膠囊 (倒數結束後自動隱藏) -->
+      <div id="battleStatusPill" class="mb-1.5 px-3 py-0.5 rounded-full hud-glass border border-cyan-400/40 text-[10px] sm:text-xs font-bold tracking-wider text-cyan-200 uppercase transition-opacity duration-300">
+        READY • 點擊發射
+      </div>
+
+      <!-- 精巧版開始對戰按鈕 (縮小體積，點擊進入倒數後立刻消失) -->
+      <button id="btnStartBattle" class="pointer-events-auto group relative px-5 py-2 sm:px-7 sm:py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black shadow-[0_0_25px_rgba(0,240,255,0.5)] border border-cyan-200/80 transition-all duration-200 active:scale-95 flex flex-col items-center">
+        <span class="font-orbitron text-base sm:text-xl tracking-wider drop-shadow">3-2-1 GO... SHOOT!</span>
+        <span class="text-[10px] text-cyan-100 font-bold tracking-wider">點擊立即隱藏按鈕並開始錄影倒數</span>
+      </button>
+
+      <!-- 手動開啟鏡頭提示按鈕 (當手機 Chrome 阻擋自動開啟鏡頭或本地 file:// 開啟時顯示) -->
+      <button id="btnCenterEnableCam" class="hidden pointer-events-auto mt-2.5 px-4 py-1.5 rounded-full bg-slate-900/90 hover:bg-slate-800 border border-cyan-400/70 text-cyan-200 text-xs font-bold shadow-lg flex items-center gap-1.5 transition active:scale-95">
+        <span>📷</span>
+        <span id="centerCamHintText">點擊手動開啟鏡頭畫面</span>
+      </button>
+
+      <!-- 比賽結束後的浮動入口按鈕 (不直接彈出結算視窗，方便先透過頂部觀看最後一局回放) -->
+      <div id="matchEndActionGroup" class="hidden pointer-events-auto flex items-center justify-center">
+        <button id="btnShowChampionModal" class="px-6 py-2.5 sm:px-8 sm:py-3 rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-500 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 font-black text-sm sm:text-lg shadow-[0_0_30px_rgba(255,215,0,0.75)] border-2 border-yellow-100 transition-all duration-200 active:scale-95 flex items-center gap-2">
+          <span>🏆</span>
+          <span>查看比賽結果結算</span>
+        </button>
+      </div>
+
+      <!-- 倒數大字顯示層 (3, 2, 1, GO, SHOOT!) -->
+      <div id="countdownOverlay" class="hidden fixed inset-0 z-30 flex items-center justify-center bg-black/35 backdrop-blur-[1px] px-4 overflow-hidden">
+        <div id="countdownText" class="font-orbitron font-black text-7xl sm:text-9xl italic tracking-tighter pr-4 sm:pr-6 leading-none whitespace-nowrap text-transparent bg-clip-text bg-gradient-to-b from-white via-cyan-200 to-cyan-500 drop-shadow-[0_0_30px_rgba(0,240,255,0.9)]">
+          3
+        </div>
+      </div>
+
+      <!-- 回合勝利方式特效大字報 (SPIN / OVER / BURST / XTREME FINISH) -->
+      <div id="finishBannerOverlay" class="hidden fixed inset-0 z-30 flex flex-col items-center justify-center pointer-events-none px-4">
+        <div id="finishBannerBox" class="px-6 py-3.5 sm:px-10 sm:py-5 rounded-2xl border-2 shadow-2xl text-center transform -skew-x-12">
+          <div id="finishWinnerTag" class="text-xs sm:text-base font-black tracking-widest uppercase mb-0.5">
+            BLADER A WINS ROUND!
+          </div>
+          <div id="finishTitleMain" class="font-orbitron font-black text-2xl sm:text-5xl tracking-wider italic drop-shadow-lg">
+            XTREME FINISH!
+          </div>
+          <div id="finishSubTag" class="text-sm sm:text-xl font-black mt-0.5 tracking-widest">
+            極限勝利 • +3 POINTS
+          </div>
+        </div>
+      </div>
+
+    </main>
+
+    <!-- 5. 底部迷你裁判計分控制台 (僅在倒數發射後才彈出，平時隱藏以保持鏡頭乾淨) -->
+    <footer id="scoreControlFooter" class="hidden hud-collapsible transition-all duration-300 relative z-10 w-full px-1.5 pb-1.5 sm:px-3 sm:pb-2 flex flex-col gap-1 landscape-compact-footer">
+      
+      <!-- 迷你輔助操作列 -->
+      <div class="flex items-center justify-center gap-1.5 sm:gap-2">
+        <button id="btnDraw" class="hud-glass hover:bg-slate-800/90 active:scale-95 px-2.5 py-0.5 rounded-lg border border-slate-400/40 text-[10px] sm:text-xs font-bold text-slate-200 flex items-center gap-1 transition">
+          <span>🔄</span>
+          <span>平手重賽</span>
+        </button>
+        <button id="btnUndo" disabled class="hud-glass disabled:opacity-40 hover:bg-slate-800/90 active:scale-95 px-2.5 py-0.5 rounded-lg border border-amber-400/40 text-[10px] sm:text-xs font-bold text-amber-300 flex items-center gap-1 transition">
+          <span>↩️</span>
+          <span>撤銷</span>
+        </button>
+        <button id="btnQuickReplayFooter" disabled class="hud-glass disabled:opacity-40 hover:bg-rose-900/80 active:scale-95 px-2.5 py-0.5 rounded-lg border border-rose-400/50 text-[10px] sm:text-xs font-bold text-rose-200 flex items-center gap-1 transition">
+          <span>🎬</span>
+          <span>回放/存片</span>
+        </button>
+      </div>
+
+      <!-- 雙邊 4 種官方勝利迷你按鈕網格 -->
+      <div class="grid grid-cols-2 gap-1.5 sm:gap-3">
+        
+        <!-- 左側：玩家 1 (藍方) 得分按鈕 -->
+        <div class="hud-glass hud-blue-glow rounded-xl p-1 sm:p-1.5 flex flex-col gap-0.5">
+          <div class="flex items-center justify-between px-1">
+            <span id="p1PadLabel" class="text-[10px] font-black text-cyan-300 truncate">Blader A</span>
+            <span class="text-[9px] font-orbitron text-cyan-400/80">BLUE</span>
+          </div>
+          <div class="grid grid-cols-4 gap-1">
+            <!-- 持久勝利 +1 -->
+            <button onclick="recordFinish(1, 'SPIN')" class="finish-btn landscape-pad-btn rounded-lg py-1 px-0.5 bg-gradient-to-br from-cyan-600/85 to-blue-800/85 border border-cyan-300/60 flex flex-col items-center justify-center text-center">
+              <span class="text-[10px] sm:text-xs font-black text-white leading-tight">持久勝利</span>
+              <span class="text-[9px] font-orbitron text-cyan-200">+1</span>
+            </button>
+            <!-- 擊飛勝利 +2 -->
+            <button onclick="recordFinish(1, 'OVER')" class="finish-btn landscape-pad-btn rounded-lg py-1 px-0.5 bg-gradient-to-br from-amber-500/85 to-orange-700/85 border border-amber-200/70 flex flex-col items-center justify-center text-center">
+              <span class="text-[10px] sm:text-xs font-black text-white leading-tight">擊飛勝利</span>
+              <span class="text-[9px] font-orbitron text-amber-100">+2</span>
+            </button>
+            <!-- 爆裂勝利 +2 -->
+            <button onclick="recordFinish(1, 'BURST')" class="finish-btn landscape-pad-btn rounded-lg py-1 px-0.5 bg-gradient-to-br from-rose-600/85 to-red-800/85 border border-rose-300/70 flex flex-col items-center justify-center text-center">
+              <span class="text-[10px] sm:text-xs font-black text-white leading-tight">爆裂勝利</span>
+              <span class="text-[9px] font-orbitron text-rose-100">+2</span>
+            </button>
+            <!-- 極限勝利 +3 -->
+            <button onclick="recordFinish(1, 'XTREME')" class="finish-btn landscape-pad-btn rounded-lg py-1 px-0.5 bg-gradient-to-br from-yellow-500/90 via-amber-600/90 to-orange-700/90 border border-yellow-200/80 flex flex-col items-center justify-center text-center">
+              <span class="text-[10px] sm:text-xs font-black text-white leading-tight">極限勝利</span>
+              <span class="text-[9px] font-orbitron text-amber-100">+3</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 右側：玩家 2 (紅方) 得分按鈕 -->
+        <div class="hud-glass hud-red-glow rounded-xl p-1 sm:p-1.5 flex flex-col gap-0.5">
+          <div class="flex items-center justify-between px-1">
+            <span id="p2PadLabel" class="text-[10px] font-black text-rose-300 truncate">Blader B</span>
+            <span class="text-[9px] font-orbitron text-rose-400/80">RED</span>
+          </div>
+          <div class="grid grid-cols-4 gap-1">
+            <!-- 持久勝利 +1 -->
+            <button onclick="recordFinish(2, 'SPIN')" class="finish-btn landscape-pad-btn rounded-lg py-1 px-0.5 bg-gradient-to-br from-cyan-600/85 to-blue-800/85 border border-cyan-300/60 flex flex-col items-center justify-center text-center">
+              <span class="text-[10px] sm:text-xs font-black text-white leading-tight">持久勝利</span>
+              <span class="text-[9px] font-orbitron text-cyan-200">+1</span>
+            </button>
+            <!-- 擊飛勝利 +2 -->
+            <button onclick="recordFinish(2, 'OVER')" class="finish-btn landscape-pad-btn rounded-lg py-1 px-0.5 bg-gradient-to-br from-amber-500/85 to-orange-700/85 border border-amber-200/70 flex flex-col items-center justify-center text-center">
+              <span class="text-[10px] sm:text-xs font-black text-white leading-tight">擊飛勝利</span>
+              <span class="text-[9px] font-orbitron text-amber-100">+2</span>
+            </button>
+            <!-- 爆裂勝利 +2 -->
+            <button onclick="recordFinish(2, 'BURST')" class="finish-btn landscape-pad-btn rounded-lg py-1 px-0.5 bg-gradient-to-br from-rose-600/85 to-red-800/85 border border-rose-300/70 flex flex-col items-center justify-center text-center">
+              <span class="text-[10px] sm:text-xs font-black text-white leading-tight">爆裂勝利</span>
+              <span class="text-[9px] font-orbitron text-rose-100">+2</span>
+            </button>
+            <!-- 極限勝利 +3 -->
+            <button onclick="recordFinish(2, 'XTREME')" class="finish-btn landscape-pad-btn rounded-lg py-1 px-0.5 bg-gradient-to-br from-yellow-500/90 via-amber-600/90 to-orange-700/90 border border-yellow-200/80 flex flex-col items-center justify-center text-center">
+              <span class="text-[10px] sm:text-xs font-black text-white leading-tight">極限勝利</span>
+              <span class="text-[9px] font-orbitron text-amber-100">+3</span>
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </footer>
+
+    <!-- ===================================================================== -->
+    <!-- 彈窗 1: 賽前設定 (玩家名稱、賽制分數、語音與鏡頭測試) -->
+    <!-- ===================================================================== -->
+    <div id="settingsModal" class="hidden fixed inset-0 z-40 flex items-center justify-center bg-black/80 backdrop-blur-md p-4 overflow-y-auto">
+      <div class="hud-glass border border-cyan-400/50 rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl my-auto">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-lg sm:text-xl font-black text-white flex items-center gap-2">
+            <span>⚙️</span> 比賽規則與裁判設定
+          </h2>
+          <button id="btnCloseSettings" class="text-slate-400 hover:text-white text-xl font-bold px-2">✕</button>
+        </div>
+
+        <div class="space-y-4">
+          <!-- 選手名稱設定 -->
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-cyan-300 mb-1">藍方選手 (BLADER 01)</label>
+              <input id="inputP1Name" type="text" maxlength="14" value="Blader A" class="w-full px-3 py-2 rounded-xl bg-slate-900/90 border border-cyan-500/50 text-white font-bold text-sm focus:outline-none focus:border-cyan-300">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-rose-300 mb-1">紅方選手 (BLADER 02)</label>
+              <input id="inputP2Name" type="text" maxlength="14" value="Blader B" class="w-full px-3 py-2 rounded-xl bg-slate-900/90 border border-rose-500/50 text-white font-bold text-sm focus:outline-none focus:border-rose-300">
+            </div>
+          </div>
+
+          <!-- 目標勝利分數 (官方 4 分 / 5 分 / 7 分) -->
+          <div>
+            <label class="block text-xs font-bold text-amber-300 mb-1.5">勝利目標分數 (Beyblade X 官方賽制)</label>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" data-score="4" class="score-opt-btn py-2 rounded-xl border font-orbitron font-black text-sm transition bg-amber-500/30 border-amber-400 text-amber-200">
+                4 分制<br><span class="text-[10px] font-sans font-normal">官方標準</span>
+              </button>
+              <button type="button" data-score="5" class="score-opt-btn py-2 rounded-xl border font-orbitron font-black text-sm transition bg-slate-900/80 border-slate-700 text-slate-300">
+                5 分制<br><span class="text-[10px] font-sans font-normal">進階對決</span>
+              </button>
+              <button type="button" data-score="7" class="score-opt-btn py-2 rounded-xl border font-orbitron font-black text-sm transition bg-slate-900/80 border-slate-700 text-slate-300">
+                7 分制<br><span class="text-[10px] font-sans font-normal">決賽長局</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 裁判英語播報節奏與口音 -->
+          <div>
+            <label class="block text-xs font-bold text-indigo-300 mb-1.5">官方英語裁判播報節奏 (Go / Shoot 分開讀出)</label>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" data-cadence="standard" class="cadence-opt-btn py-2.5 rounded-xl border font-bold text-sm transition bg-indigo-600/30 border-indigo-400 text-white">
+                🎙️ 慢速標準節奏<br><span class="text-[10px] font-normal opacity-80">從容蓄力 3-2-1-GO-SHOOT</span>
+              </button>
+              <button type="button" data-cadence="fast" class="cadence-opt-btn py-2.5 rounded-xl border font-bold text-sm transition bg-slate-900/80 border-slate-700 text-slate-300">
+                ⚡ 適中賽事節奏<br><span class="text-[10px] font-normal opacity-80">標準比賽拍點</span>
+              </button>
+            </div>
+            <button type="button" id="btnTestVoice" class="mt-2 w-full py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-cyan-300 font-bold border border-slate-600">
+              🔊 測試英文發射人聲：「Three... Two... One... GO!... SHOOT!」
+            </button>
+          </div>
+
+          <!-- 鏡頭鏡像切換 -->
+          <div class="flex items-center justify-between pt-1">
+            <span class="text-xs font-bold text-slate-300">鏡頭畫面水平鏡像翻轉 (前置自拍鏡頭適用)</span>
+            <button type="button" id="btnMirrorCam" class="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-xs font-bold text-slate-200">
+              鏡像: 關閉
+            </button>
+          </div>
+
+          <!-- 確認與重置按鈕 -->
+          <div class="grid grid-cols-2 gap-3 pt-2">
+            <button type="button" id="btnResetMatch" class="py-2.5 rounded-xl bg-rose-950/80 hover:bg-rose-900 border border-rose-500/50 text-rose-200 font-bold text-sm">
+              🔄 重置比分
+            </button>
+            <button type="button" id="btnSaveSettings" class="py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-black text-sm shadow-lg">
+              ✓ 儲存設定
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- 彈窗 2: 對戰回合紀錄與官方規則說明 -->
+    <!-- ===================================================================== -->
+    <div id="logModal" class="hidden fixed inset-0 z-40 flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
+      <div class="hud-glass border border-slate-500/50 rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl flex flex-col max-h-[82vh]">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-lg font-black text-white">📋 本場對戰紀錄 & 規則速查</h2>
+          <button id="btnCloseLog" class="text-slate-400 hover:text-white text-xl font-bold px-2">✕</button>
+        </div>
+
+        <!-- 規則速查卡片 -->
+        <div class="grid grid-cols-2 gap-1.5 text-xs mb-3 p-2.5 rounded-xl bg-slate-900/90 border border-slate-700/80">
+          <div class="text-cyan-300 font-bold">• 持久勝利 (Spin): +1分</div>
+          <div class="text-amber-300 font-bold">• 擊飛勝利 (Over): +2分</div>
+          <div class="text-rose-400 font-bold">• 爆裂勝利 (Burst): +2分</div>
+          <div class="text-yellow-300 font-bold">• 極限勝利 (Xtreme): +3分</div>
+        </div>
+
+        <!-- 回合紀錄列表 -->
+        <div id="logListContainer" class="flex-1 overflow-y-auto no-scrollbar space-y-2 pr-1">
+          <div class="text-center text-slate-400 text-sm py-8">尚未有得分紀錄，點擊發射開始第一回合！</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- 彈窗 3: 最終冠軍勝利結算畫面 -->
+    <!-- ===================================================================== -->
+    <div id="championModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4">
+      <div class="relative hud-glass border-2 border-amber-400 rounded-3xl max-w-lg w-full p-5 sm:p-7 text-center shadow-[0_0_50px_rgba(255,215,0,0.45)] overflow-hidden">
+        <!-- 背景光暈 -->
+        <div class="absolute -top-24 left-1/2 -translate-x-1/2 w-72 h-72 bg-amber-400/20 rounded-full blur-3xl pointer-events-none"></div>
+
+        <div class="inline-block px-4 py-1 rounded-full bg-amber-400/20 border border-amber-300 text-amber-300 font-orbitron font-bold text-xs tracking-widest mb-1">
+          MATCH CHAMPION • 比賽結束
+        </div>
+
+        <div class="text-4xl sm:text-5xl my-1">🏆</div>
+
+        <h2 id="winnerNameText" class="text-2xl sm:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-yellow-400 to-amber-500 drop-shadow">
+          Blader A WINS!
+        </h2>
+
+        <div class="mt-2 flex items-center justify-center gap-4 font-orbitron text-2xl sm:text-4xl font-black">
+          <span id="finalP1Score" class="text-cyan-300">4</span>
+          <span class="text-slate-500 text-xl">:</span>
+          <span id="finalP2Score" class="text-rose-400">2</span>
+        </div>
+
+        <!-- 戰績統計摘要 -->
+        <div id="matchStatsBox" class="mt-3 p-3 rounded-2xl bg-slate-900/80 border border-slate-700/80 text-xs sm:text-sm text-slate-300 space-y-1">
+        </div>
+
+        <div class="mt-4 grid grid-cols-3 gap-2">
+          <button id="btnChampionReplay" disabled class="disabled:opacity-40 py-3 rounded-2xl bg-rose-600/90 hover:bg-rose-500 text-white font-black text-xs sm:text-sm shadow-lg active:scale-95 transition">
+            🎬 回放決勝球
+          </button>
+          <button id="btnRematch" class="py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-xs sm:text-sm shadow-lg active:scale-95 transition">
+            🔥 再戰一局
+          </button>
+          <button id="btnNewSetup" class="py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-bold text-xs sm:text-sm active:scale-95 transition">
+            ⚙️ 更改設定
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- 彈窗 4: 精彩回放與影片下載儲存播放器 -->
+    <!-- ===================================================================== -->
+    <div id="replayModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/90 backdrop-blur-md p-3 sm:p-5">
+      <div class="hud-glass border-2 border-rose-500/70 rounded-3xl max-w-3xl w-full p-4 sm:p-5 shadow-2xl flex flex-col gap-3 max-h-[95vh]">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded bg-rose-600 text-white font-orbitron font-black text-xs tracking-wider">INSTANT REPLAY</span>
+            <h3 id="replayTitle" class="text-sm sm:text-lg font-black text-white truncate">回合精彩回放</h3>
+          </div>
+          <button id="btnCloseReplay" class="text-slate-300 hover:text-white text-xl font-bold px-2">✕</button>
+        </div>
+
+        <!-- 影片播放區 -->
+        <div class="relative w-full aspect-video bg-black rounded-2xl overflow-hidden border border-slate-700 flex items-center justify-center">
+          <video id="replayVideoPlayer" controls playsinline loop class="w-full h-full object-contain"></video>
+        </div>
+
+        <!-- 播放倍速與下載儲存控制列 -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-xs text-slate-300 font-bold mr-1">播放速度：</span>
+            <button type="button" data-speed="0.1" class="replay-speed-btn px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-xs font-orbitron font-bold text-slate-200 hover:bg-slate-700">0.1x 極慢</button>
+            <button type="button" data-speed="0.25" class="replay-speed-btn px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-xs font-orbitron font-bold text-slate-200 hover:bg-slate-700">0.25x 超慢</button>
+            <button type="button" data-speed="0.5" class="replay-speed-btn px-2.5 py-1.5 rounded-lg bg-amber-500/30 border border-amber-400 text-xs font-orbitron font-bold text-amber-200">0.5x 慢動作</button>
+            <button type="button" data-speed="1" class="replay-speed-btn px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-xs font-orbitron font-bold text-slate-200 hover:bg-slate-700">1.0x 正常</button>
+            <button type="button" data-speed="2" class="replay-speed-btn px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-xs font-orbitron font-bold text-slate-200 hover:bg-slate-700">2.0x 快轉</button>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button id="btnDownloadReplay" class="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-slate-950 font-black text-xs sm:text-sm flex items-center gap-1.5 shadow-lg active:scale-95 transition">
+              <span>💾</span>
+              <span>儲存影片到裝置</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- 彈窗 5: 分享連結與下載安裝手機版 App 中心 -->
+    <!-- ===================================================================== -->
+    <div id="shareModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4 overflow-y-auto">
+      <div class="hud-glass border border-emerald-400/60 rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl my-auto space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-black text-white flex items-center gap-2">
+            <span>📲</span> 分享連結 & 下載手機版 App
+          </h2>
+          <button id="btnCloseShare" class="text-slate-400 hover:text-white text-xl font-bold px-2">✕</button>
+        </div>
+
+        <!-- 1. 下載離線獨立版 App 檔案到手機 -->
+        <div class="p-3.5 rounded-2xl bg-slate-900/90 border border-cyan-500/40 space-y-2">
+          <div class="text-sm font-black text-cyan-300">方式一：直接下載獨立 App 檔案到手機</div>
+          <p class="text-xs text-slate-300 leading-relaxed">
+            將整個裁判計分系統打包下載為單一 <code class="text-amber-300">BeybladeX_Referee.html</code> 應用程式檔案。
+          </p>
+          <div class="text-[11px] text-amber-200/95 bg-amber-950/50 border border-amber-500/40 p-2 rounded-xl leading-relaxed">
+            ⚠️ <strong>手機 Chrome 開啟本地檔案鏡頭權限提醒：</strong><br>
+            Android / iOS Chrome 出於安全規範，直接打開下載的本機檔案 (<code class="text-amber-300">file://</code>) 時可能會封鎖相機存取。若要讓手機鏡頭 100% 正常開啟，建議將此檔案免費上傳至 <strong>Netlify Drop (app.netlify.com/drop)</strong> 或 <strong>GitHub Pages</strong> 取得 <code class="text-cyan-300">https://</code> 網址後用 Chrome 開啟即可！
+          </div>
+          <button id="btnDownloadStandaloneApp" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs sm:text-sm shadow-lg active:scale-95 transition flex items-center justify-center gap-1.5">
+            <span>⬇️</span>
+            <span>立即下載 Beyblade X 裁判 App</span>
+          </button>
+        </div>
+
+        <!-- 2. 網上分享連結與主畫面安裝說明 -->
+        <div class="p-3.5 rounded-2xl bg-slate-900/90 border border-emerald-500/40 space-y-2.5">
+          <div class="text-sm font-black text-emerald-300">方式二：複製網上連結 / 加入手機主畫面</div>
+          <div class="flex gap-1.5">
+            <input id="shareUrlInput" type="text" readonly class="flex-1 px-2.5 py-2 rounded-xl bg-black/70 border border-slate-700 text-xs text-slate-200 font-mono focus:outline-none">
+            <button id="btnCopyShareUrl" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs whitespace-nowrap active:scale-95 transition">
+              複製連結
+            </button>
+          </div>
+          <button id="btnNativeShare" class="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-emerald-200 font-bold text-xs flex items-center justify-center gap-1.5 transition">
+            <span>📤</span>
+            <span>透過 WhatsApp / Line / AirDrop 分享給好友</span>
+          </button>
+          <div class="text-[11px] text-slate-400 bg-black/40 p-2 rounded-xl leading-relaxed">
+            💡 <strong class="text-slate-200">變成手機桌面 App 圖示：</strong><br>
+            • <strong>iPhone (Safari)</strong>：點擊底部「分享按鈕 ⬆️」→ 選擇「加入主畫面」<br>
+            • <strong>Android (Chrome)</strong>：點擊右上角「⋮」→ 選擇「加到主畫面 / 安裝應用程式」
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 提示訊息 Toast (取代 alert) -->
+    <div id="toastMessage" class="hidden fixed top-14 left-1/2 -translate-x-1/2 z-50 px-4 py-1.5 rounded-full bg-slate-900/95 border border-cyan-400/60 text-cyan-200 text-xs font-bold shadow-xl">
+    </div>
+
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * 1. 核心狀態與官方計分規則配置
+     * =========================================================================
+     */
+    const state = {
+      p1Name: 'Blader A',
+      p2Name: 'Blader B',
+      p1Score: 0,
+      p2Score: 0,
+      targetScore: 4,
+      round: 1,
+      cadence: 'standard',
+      isCountingDown: false,
+      battleActive: false,
+      matchOver: false,
+      cameraActive: false,
+      facingMode: 'environment',
+      mirrorCamera: false,
+      mediaStream: null,
+      history: [],
+      voiceUnlocked: false,
+      mediaRecorder: null,
+      recordedChunks: [],
+      isRecording: false,
+      lastReplayUrl: null,
+      lastReplayMime: 'video/webm',
+      lastReplayLabel: 'Round_1',
+      compositeAnimId: null
+    };
+
+    /**
+     * =========================================================================
+     * 2. Web Audio API 動態音效合成器 (無需外部音檔，純程式碼生成賽場音效)
+     * =========================================================================
+     */
+    const AudioFX = {
+      ctx: null,
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      },
+      playBeep(freq = 540, duration = 0.14, type = 'sine', gainVal = 0.25) {
+        this.init();
+        if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+        gain.gain.setValueAtTime(gainVal, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + duration);
+      },
+      playGoBeat() {
+        this.playBeep(660, 0.16, 'triangle', 0.34);
+        setTimeout(() => this.playBeep(880, 0.2, 'sine', 0.36), 60);
+      },
+      playShootBlast() {
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(190, now);
+        osc.frequency.exponentialRampToValueAtTime(920, now + 0.38);
+        gain.gain.setValueAtTime(0.42, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.5);
+      },
+      playFinishSound(type) {
+        this.init();
+        if (!this.ctx) return;
+        if (type === 'SPIN') {
+          this.playBeep(523.25, 0.14, 'triangle', 0.3);
+          setTimeout(() => this.playBeep(659.25, 0.26, 'triangle', 0.32), 110);
+        } else if (type === 'OVER') {
+          this.playBeep(440, 0.14, 'sawtooth', 0.32);
+          setTimeout(() => this.playBeep(587.33, 0.14, 'sawtooth', 0.34), 100);
+          setTimeout(() => this.playBeep(880, 0.32, 'triangle', 0.36), 200);
+        } else if (type === 'BURST') {
+          this.playBeep(150, 0.38, 'sawtooth', 0.45);
+          setTimeout(() => this.playBeep(740, 0.25, 'square', 0.32), 90);
+          setTimeout(() => this.playBeep(987.77, 0.36, 'sawtooth', 0.36), 190);
+        } else if (type === 'XTREME') {
+          const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+          notes.forEach((n, idx) => {
+            setTimeout(() => this.playBeep(n, 0.28, 'sawtooth', 0.34), idx * 75);
+          });
+        }
+      },
+      playChampionFanfare() {
+        const melody = [
+          { f: 523.25, t: 0, d: 0.18 },
+          { f: 659.25, t: 160, d: 0.18 },
+          { f: 783.99, t: 320, d: 0.18 },
+          { f: 1046.5, t: 480, d: 0.55 }
+        ];
+        melody.forEach(m => {
+          setTimeout(() => this.playBeep(m.f, m.d, 'triangle', 0.38), m.t);
+        });
+      }
+    };
+
+    /**
+     * =========================================================================
+     * 3. 激昂英語男聲裁判播報引擎 (Web Audio 降調共振器 + 系統男聲雙重鎖定)
+     * =========================================================================
+     */
+    const VoiceRef = {
+      audioCache: {},
+      activeAudio: null,
+      preloaded: false,
+      maleVoice: null,
+      corePhrases: [
+        'Three!',
+        'Two!',
+        'One!',
+        'Go!',
+        'Shoot!',
+        'Spin Finish! One point!',
+        'Over Finish! Two points!',
+        'Burst Finish! Two points!',
+        'Xtreme Finish! Three points!',
+        'Draw! Rematch!',
+        'Standard cadence!',
+        'Fast cadence!'
+      ],
+      initSystemMaleVoice() {
+        if (!('speechSynthesis' in window)) return;
+        const pickVoice = () => {
+          const voices = window.speechSynthesis.getVoices() || [];
+          if (!voices.length) return;
+          const preferredNames = [
+            'Google UK English Male',
+            'Google US English Male',
+            'Microsoft Guy',
+            'Microsoft Christopher',
+            'Microsoft Eric',
+            'Microsoft David',
+            'Microsoft Mark',
+            'Daniel',
+            'Alex',
+            'Fred',
+            'Aaron',
+            'Arthur',
+            'Gordon',
+            'Oliver',
+            'Rishi',
+            'Male'
+          ];
+          for (const name of preferredNames) {
+            const found = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('en') && v.name.includes(name));
+            if (found) {
+              this.maleVoice = found;
+              return;
+            }
+          }
+          const femaleKeywords = ['Female', 'Samantha', 'Victoria', 'Jenny', 'Aria', 'Zira', 'Karen', 'Moira', 'Tessa', 'Nicky', 'Allison', 'Ava', 'Susan', 'Kathy', 'Siri'];
+          this.maleVoice =
+            voices.find(
+              v =>
+                v.lang &&
+                v.lang.toLowerCase().startsWith('en') &&
+                !femaleKeywords.some(k => v.name.includes(k))
+            ) ||
+            voices.find(v => v.lang && v.lang.toLowerCase().startsWith('en')) ||
+            voices[0];
+        };
+        pickVoice();
+        window.speechSynthesis.onvoiceschanged = pickVoice;
+      },
+      buildAudioUrl(text) {
+        const encoded = encodeURIComponent(text);
+        // 使用 en-AU 或 en-GB 並配合降速變調，防止手機預設高音女聲
+        return `https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=en-GB&q=${encoded}`;
+      },
+      preloadAll() {
+        if (this.preloaded) return;
+        this.preloaded = true;
+        this.initSystemMaleVoice();
+        this.corePhrases.forEach(phrase => {
+          this.getOrCreateAudio(phrase);
+        });
+      },
+      getOrCreateAudio(text) {
+        const key = text.trim();
+        if (!this.audioCache[key]) {
+          const audio = new Audio(this.buildAudioUrl(key));
+          audio.preload = 'auto';
+          if ('preservesPitch' in audio) audio.preservesPitch = false;
+          if ('webkitPreservesPitch' in audio) audio.webkitPreservesPitch = false;
+          this.audioCache[key] = audio;
+        }
+        return this.audioCache[key];
+      },
+      unlock() {
+        AudioFX.init();
+        this.preloadAll();
+        if (!state.voiceUnlocked) {
+          state.voiceUnlocked = true;
+          if ('speechSynthesis' in window) {
+            try {
+              const u = new SpeechSynthesisUtterance(' ');
+              u.volume = 0;
+              window.speechSynthesis.speak(u);
+            } catch (e) {}
+          }
+        }
+      },
+      speakWithMaleTTS(text, rate = 1.08, pitch = 1.0) {
+        if (!('speechSynthesis' in window)) return false;
+        try {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(text);
+          if (!this.maleVoice) this.initSystemMaleVoice();
+          if (this.maleVoice) utter.voice = this.maleVoice;
+          utter.lang = (this.maleVoice && this.maleVoice.lang) || 'en-GB';
+          utter.rate = rate;
+          // 判斷是否為已知女聲模型（手機 Chrome 常預設只有 Google US English 女聲），若是則把音高強制壓低成渾厚男聲
+          const vName = (this.maleVoice && this.maleVoice.name) || '';
+          const isLikelyFemale = !/Male|Daniel|Alex|Fred|Guy|David|Mark|Arthur|Aaron|Gordon|Oliver/i.test(vName);
+          const baseMalePitch = isLikelyFemale ? 0.52 : 0.85;
+          utter.pitch = Math.max(0.45, Math.min(1.15, baseMalePitch * (pitch / 1.1)));
+          utter.volume = 1.0;
+          window.speechSynthesis.speak(utter);
+          return true;
+        } catch (e) {
+          return false;
+        }
+      },
+      speak(text, rate = 1.08, pitch = 1.12, interrupt = true) {
+        AudioFX.init();
+        this.preloadAll();
+
+        if (interrupt && this.activeAudio) {
+          try {
+            this.activeAudio.pause();
+            this.activeAudio.currentTime = 0;
+          } catch (e) {}
+        }
+
+        if ('speechSynthesis' in window) {
+          const ok = this.speakWithMaleTTS(text, rate, pitch);
+          if (ok) return;
+        }
+
+        const audio = this.getOrCreateAudio(text);
+        audio.volume = 1.0;
+        if ('preservesPitch' in audio) audio.preservesPitch = false;
+        if ('webkitPreservesPitch' in audio) audio.webkitPreservesPitch = false;
+        audio.playbackRate = 0.78;
+        try {
+          audio.currentTime = 0;
+        } catch (e) {}
+
+        this.activeAudio = audio;
+        audio.play().catch(() => {});
+      }
+    };
+
+    // Beyblade X 官方四大勝利方式設定 (全部採用道地英語賽事播報)
+    const FINISH_TYPES = {
+      SPIN: {
+        key: 'SPIN',
+        points: 1,
+        zhTitle: '持久勝利',
+        enTitle: 'SPIN FINISH',
+        voiceCall: 'Spin Finish! One point!',
+        bannerBg: 'bg-gradient-to-r from-cyan-950/95 via-blue-900/95 to-cyan-950/95 border-cyan-400 shadow-[0_0_40px_rgba(0,240,255,0.65)]',
+        titleColor: 'text-cyan-300',
+        particleColor: '#00f0ff'
+      },
+      OVER: {
+        key: 'OVER',
+        points: 2,
+        zhTitle: '擊飛勝利',
+        enTitle: 'OVER FINISH',
+        voiceCall: 'Over Finish! Two points!',
+        bannerBg: 'bg-gradient-to-r from-orange-950/95 via-amber-800/95 to-orange-950/95 border-amber-400 shadow-[0_0_40px_rgba(245,158,11,0.7)]',
+        titleColor: 'text-amber-300',
+        particleColor: '#f59e0b'
+      },
+      BURST: {
+        key: 'BURST',
+        points: 2,
+        zhTitle: '爆裂勝利',
+        enTitle: 'BURST FINISH',
+        voiceCall: 'Burst Finish! Two points!',
+        bannerBg: 'bg-gradient-to-r from-rose-950/95 via-red-800/95 to-rose-950/95 border-rose-400 shadow-[0_0_45px_rgba(244,63,94,0.85)]',
+        titleColor: 'text-rose-300',
+        particleColor: '#ff2a55'
+      },
+      XTREME: {
+        key: 'XTREME',
+        points: 3,
+        zhTitle: '極限勝利',
+        enTitle: 'XTREME FINISH',
+        voiceCall: 'Xtreme Finish! Three points!',
+        bannerBg: 'bg-gradient-to-r from-yellow-950/95 via-amber-600/95 to-yellow-950/95 border-yellow-300 shadow-[0_0_55px_rgba(255,215,0,0.95)]',
+        titleColor: 'text-yellow-200',
+        particleColor: '#ffd700'
+      }
+    };
+
+    // DOM 元素快取
+    const els = {
+      appRoot: document.getElementById('appRoot'),
+      cameraFeed: document.getElementById('cameraFeed'),
+      btnToggleCam: document.getElementById('btnToggleCam'),
+      camStatusText: document.getElementById('camStatusText'),
+      btnSwitchFacing: document.getElementById('btnSwitchFacing'),
+      btnToggleLang: document.getElementById('btnToggleLang'),
+      langLabel: document.getElementById('langLabel'),
+      targetBadge: document.getElementById('targetBadge'),
+      roundBadge: document.getElementById('roundBadge'),
+      p1NameDisplay: document.getElementById('p1NameDisplay'),
+      p2NameDisplay: document.getElementById('p2NameDisplay'),
+      p1PadLabel: document.getElementById('p1PadLabel'),
+      p2PadLabel: document.getElementById('p2PadLabel'),
+      p1ScoreDisplay: document.getElementById('p1ScoreDisplay'),
+      p2ScoreDisplay: document.getElementById('p2ScoreDisplay'),
+      p1Dots: document.getElementById('p1Dots'),
+      p2Dots: document.getElementById('p2Dots'),
+      battleStatusPill: document.getElementById('battleStatusPill'),
+      btnStartBattle: document.getElementById('btnStartBattle'),
+      btnCenterEnableCam: document.getElementById('btnCenterEnableCam'),
+      centerCamHintText: document.getElementById('centerCamHintText'),
+      matchEndActionGroup: document.getElementById('matchEndActionGroup'),
+      btnShowChampionModal: document.getElementById('btnShowChampionModal'),
+      countdownOverlay: document.getElementById('countdownOverlay'),
+      countdownText: document.getElementById('countdownText'),
+      finishBannerOverlay: document.getElementById('finishBannerOverlay'),
+      finishBannerBox: document.getElementById('finishBannerBox'),
+      finishWinnerTag: document.getElementById('finishWinnerTag'),
+      finishTitleMain: document.getElementById('finishTitleMain'),
+      finishSubTag: document.getElementById('finishSubTag'),
+      scoreControlFooter: document.getElementById('scoreControlFooter'),
+      btnDraw: document.getElementById('btnDraw'),
+      btnUndo: document.getElementById('btnUndo'),
+      btnQuickReplayFooter: document.getElementById('btnQuickReplayFooter'),
+      btnOpenReplay: document.getElementById('btnOpenReplay'),
+      btnChampionReplay: document.getElementById('btnChampionReplay'),
+      recIndicator: document.getElementById('recIndicator'),
+      replayModal: document.getElementById('replayModal'),
+      replayVideoPlayer: document.getElementById('replayVideoPlayer'),
+      replayTitle: document.getElementById('replayTitle'),
+      settingsModal: document.getElementById('settingsModal'),
+      logModal: document.getElementById('logModal'),
+      logListContainer: document.getElementById('logListContainer'),
+      championModal: document.getElementById('championModal'),
+      shareModal: document.getElementById('shareModal'),
+      toastMessage: document.getElementById('toastMessage')
+    };
+
+    // 在首次觸控/點擊全頁時預先解鎖並預載統一英語真人音頻
+    ['touchstart', 'pointerdown', 'click'].forEach(evt => {
+      document.addEventListener(
+        evt,
+        () => {
+          VoiceRef.unlock();
+        },
+        { passive: true }
+      );
+    });
+
+    /**
+     * =========================================================================
+     * 4. 鏡頭管理模組 (Camera AR Background)
+     * =========================================================================
+     */
+    async function startCamera(isManualClick = false) {
+      const isInsecureLocal =
+        window.location.protocol === 'file:' ||
+        (!window.isSecureContext && window.location.hostname !== 'localhost');
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        state.cameraActive = false;
+        els.btnCenterEnableCam.classList.remove('hidden');
+        if (isInsecureLocal) {
+          els.centerCamHintText.textContent = 'Chrome 本機檔案限制相機，點此查看解決方法';
+          if (isManualClick) {
+            showToast('手機 Chrome 禁止直接開啟本機檔案 (file://) 使用相機，請部署至 HTTPS 網址開啟！');
+            document.getElementById('btnOpenShare').click();
+          }
+        } else if (isManualClick) {
+          showToast('此瀏覽器不支援相機存取，已啟用賽博競技場模式');
+        }
+        return;
+      }
+
+      try {
+        if (state.mediaStream) {
+          state.mediaStream.getTracks().forEach(t => t.stop());
+        }
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: state.facingMode },
+            width: { ideal: 1280 },
+            height: { ideal: 720 }
+          },
+          audio: false
+        });
+        state.mediaStream = stream;
+        state.cameraActive = true;
+        els.cameraFeed.srcObject = stream;
+        els.cameraFeed.classList.remove('hidden');
+        els.btnCenterEnableCam.classList.add('hidden');
+        updateCameraMirror();
+        els.camStatusText.textContent = '關閉鏡頭';
+        els.btnSwitchFacing.classList.remove('hidden');
+      } catch (err) {
+        console.warn('Camera permission denied or unavailable:', err);
+        state.cameraActive = false;
+        els.cameraFeed.classList.add('hidden');
+        els.camStatusText.textContent = '開啟鏡頭';
+        els.btnSwitchFacing.classList.add('hidden');
+        els.btnCenterEnableCam.classList.remove('hidden');
+
+        if (isInsecureLocal) {
+          els.centerCamHintText.textContent = '本機檔案被 Chrome 封鎖相機，點此看解決方式';
+          if (isManualClick) {
+            showToast('Chrome 安全限制：本機下載檔案無法開鏡頭，請透過 HTTPS 網址開啟');
+            document.getElementById('btnOpenShare').click();
+          }
+        } else {
+          els.centerCamHintText.textContent = '點擊手動授權開啟鏡頭';
+          if (isManualClick) {
+            showToast('請在 Chrome 網址列左側「🔒/⚙️」權限設定中允許「相機」存取');
+          }
+        }
+      }
+    }
+
+    function stopCamera() {
+      if (state.mediaStream) {
+        state.mediaStream.getTracks().forEach(t => t.stop());
+        state.mediaStream = null;
+      }
+      state.cameraActive = false;
+      els.cameraFeed.srcObject = null;
+      els.cameraFeed.classList.add('hidden');
+      els.camStatusText.textContent = '開啟鏡頭';
+      els.btnSwitchFacing.classList.add('hidden');
+      els.btnCenterEnableCam.classList.remove('hidden');
+      els.centerCamHintText.textContent = '點擊重新開啟鏡頭畫面';
+      showToast('已關閉鏡頭');
+    }
+
+    function updateCameraMirror() {
+      if (state.mirrorCamera) {
+        els.cameraFeed.style.transform = 'scaleX(-1)';
+      } else {
+        els.cameraFeed.style.transform = 'scaleX(1)';
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 4.5 實時比賽錄影與精彩回放引擎 (MediaRecorder + Canvas 合成備援)
+     * =========================================================================
+     */
+    const compositeCanvas = document.createElement('canvas');
+    const compositeCtx = compositeCanvas.getContext('2d');
+
+    function startRoundRecording() {
+      stopRoundRecording(false);
+      if (typeof MediaRecorder === 'undefined') return;
+
+      try {
+        state.recordedChunks = [];
+        let streamToRecord = null;
+
+        const w = els.cameraFeed.videoWidth || 1280;
+        const h = els.cameraFeed.videoHeight || 720;
+        compositeCanvas.width = w;
+        compositeCanvas.height = h;
+
+        const drawCompositeFrame = () => {
+          if (!state.isRecording) return;
+          compositeCtx.fillStyle = '#050811';
+          compositeCtx.fillRect(0, 0, w, h);
+
+          if (state.cameraActive && els.cameraFeed.readyState >= 2) {
+            compositeCtx.save();
+            if (state.mirrorCamera) {
+              compositeCtx.translate(w, 0);
+              compositeCtx.scale(-1, 1);
+            }
+            compositeCtx.drawImage(els.cameraFeed, 0, 0, w, h);
+            compositeCtx.restore();
+          }
+
+          // 回放畫面不繪製倒數階段的特效，僅在正式開戰後疊加勝利粒子特效，方便判定發射與勝負是否成立
+          if (!state.isCountingDown) {
+            compositeCtx.drawImage(fxCanvas, 0, 0, w, h);
+          }
+          state.compositeAnimId = requestAnimationFrame(drawCompositeFrame);
+        };
+
+        state.isRecording = true;
+        drawCompositeFrame();
+
+        if (compositeCanvas.captureStream) {
+          streamToRecord = compositeCanvas.captureStream(30);
+        } else if (state.mediaStream) {
+          streamToRecord = state.mediaStream;
+        }
+
+        if (!streamToRecord) {
+          state.isRecording = false;
+          return;
+        }
+
+        const mimeTypes = [
+          'video/mp4',
+          'video/webm;codecs=vp9',
+          'video/webm;codecs=vp8',
+          'video/webm'
+        ];
+        const supportedMime = mimeTypes.find(m => MediaRecorder.isTypeSupported(m)) || '';
+        state.lastReplayMime = supportedMime || 'video/webm';
+
+        const options = supportedMime ? { mimeType: supportedMime, videoBitsPerSecond: 2500000 } : undefined;
+        const recorder = new MediaRecorder(streamToRecord, options);
+
+        recorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) {
+            state.recordedChunks.push(e.data);
+          }
+        };
+
+        recorder.onstop = () => {
+          if (state.recordedChunks.length > 0) {
+            if (state.lastReplayUrl) {
+              URL.revokeObjectURL(state.lastReplayUrl);
+            }
+            const blob = new Blob(state.recordedChunks, { type: state.lastReplayMime });
+            state.lastReplayUrl = URL.createObjectURL(blob);
+            updateReplayButtonsState(true);
+          }
+        };
+
+        state.mediaRecorder = recorder;
+        recorder.start(250);
+        els.recIndicator.classList.remove('hidden');
+        updateReplayButtonsState(Boolean(state.lastReplayUrl));
+      } catch (err) {
+        console.warn('Recording unavailable:', err);
+        state.isRecording = false;
+        els.recIndicator.classList.add('hidden');
+        updateReplayButtonsState(Boolean(state.lastReplayUrl));
+      }
+    }
+
+    function stopRoundRecording(saveClip = true) {
+      state.isRecording = false;
+      if (state.compositeAnimId) {
+        cancelAnimationFrame(state.compositeAnimId);
+        state.compositeAnimId = null;
+      }
+      els.recIndicator.classList.add('hidden');
+
+      if (state.mediaRecorder && state.mediaRecorder.state !== 'inactive') {
+        if (!saveClip) {
+          state.recordedChunks = [];
+        }
+        try {
+          state.mediaRecorder.stop();
+        } catch (e) {}
+      }
+      updateReplayButtonsState(Boolean(state.lastReplayUrl));
+    }
+
+    function updateReplayButtonsState(hasReplay) {
+      const canClick = Boolean(hasReplay || state.isRecording);
+      els.btnOpenReplay.disabled = !canClick;
+      els.btnQuickReplayFooter.disabled = !canClick;
+      if (els.btnChampionReplay) {
+        els.btnChampionReplay.disabled = !hasReplay;
+      }
+    }
+
+    function stopAndOpenReplay(e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      // 如果目前正在錄製本回合影片，點擊回放/存片時立即結束錄影並等待 Blob 封裝完成後播放（不更動倒數或勝利按鈕狀態）
+      if (state.isRecording && state.mediaRecorder && state.mediaRecorder.state !== 'inactive') {
+        const recorder = state.mediaRecorder;
+        const originalOnStop = recorder.onstop;
+        recorder.onstop = (ev) => {
+          if (originalOnStop) originalOnStop(ev);
+          if (state.lastReplayUrl) {
+            openReplayModal();
+          } else {
+            showToast('本回合錄影時間過短，尚無可播放片段');
+          }
+        };
+        stopRoundRecording(true);
+        return;
+      }
+      openReplayModal();
+    }
+
+    function openReplayModal() {
+      if (!state.lastReplayUrl) {
+        showToast('尚無可播放的回放影片，請先開始一局對戰');
+        return;
+      }
+      els.replayTitle.textContent = `精彩回放 • ${state.lastReplayLabel.replace(/_/g, ' ')}`;
+      els.replayVideoPlayer.src = state.lastReplayUrl;
+      els.replayVideoPlayer.playbackRate = 0.5;
+      highlightReplaySpeedBtn(0.5);
+      els.replayModal.classList.remove('hidden');
+      els.replayVideoPlayer.play().catch(() => {});
+    }
+
+    function highlightReplaySpeedBtn(speed) {
+      document.querySelectorAll('.replay-speed-btn').forEach(btn => {
+        const val = Number(btn.dataset.speed);
+        if (val === speed) {
+          btn.className = 'replay-speed-btn px-2.5 py-1.5 rounded-lg bg-amber-500/30 border border-amber-400 text-xs font-orbitron font-bold text-amber-200';
+        } else {
+          btn.className = 'replay-speed-btn px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-xs font-orbitron font-bold text-slate-200 hover:bg-slate-700';
+        }
+      });
+    }
+
+    function downloadReplayVideo() {
+      if (!state.lastReplayUrl) return;
+      const ext = state.lastReplayMime.includes('mp4') ? 'mp4' : 'webm';
+      const a = document.createElement('a');
+      a.href = state.lastReplayUrl;
+      a.download = `BeybladeX_${state.lastReplayLabel}_${Date.now()}.${ext}`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      showToast('正在儲存精彩回放影片到您的裝置！');
+    }
+
+    /**
+     * =========================================================================
+     * 5. 全螢幕粒子特效引擎 (Canvas 2D: 持久光環 / 擊飛衝擊 / 爆裂碎片 / 極限閃電)
+     * =========================================================================
+     */
+    const fxCanvas = document.getElementById('fxCanvas');
+    const fxCtx = fxCanvas.getContext('2d');
+    let particles = [];
+    let shockwaves = [];
+    let lightningBolts = [];
+
+    function resizeFxCanvas() {
+      fxCanvas.width = window.innerWidth;
+      fxCanvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeFxCanvas);
+    resizeFxCanvas();
+
+    function spawnLaunchShockwave() {
+      const cx = fxCanvas.width / 2;
+      const cy = fxCanvas.height / 2;
+      shockwaves.push({
+        x: cx,
+        y: cy,
+        radius: 20,
+        maxRadius: Math.max(fxCanvas.width, fxCanvas.height) * 0.65,
+        color: '#00f0ff',
+        alpha: 1,
+        lineWidth: 10
+      });
+      shockwaves.push({
+        x: cx,
+        y: cy,
+        radius: 10,
+        maxRadius: Math.max(fxCanvas.width, fxCanvas.height) * 0.45,
+        color: '#ff2a55',
+        alpha: 0.9,
+        lineWidth: 6
+      });
+    }
+
+    function spawnGoPulse() {
+      const cx = fxCanvas.width / 2;
+      const cy = fxCanvas.height / 2;
+      shockwaves.push({
+        x: cx,
+        y: cy,
+        radius: 15,
+        maxRadius: Math.max(fxCanvas.width, fxCanvas.height) * 0.4,
+        color: '#ffd700',
+        alpha: 0.9,
+        lineWidth: 8
+      });
+    }
+
+    function spawnFinishParticles(finishKey, playerNum) {
+      const cx = fxCanvas.width / 2;
+      const cy = fxCanvas.height / 2;
+      const sideColor = playerNum === 1 ? '#00f0ff' : '#ff2a55';
+      const finishInfo = FINISH_TYPES[finishKey];
+      const mainColor = finishInfo ? finishInfo.particleColor : sideColor;
+
+      shockwaves.push({
+        x: cx,
+        y: cy,
+        radius: 30,
+        maxRadius: Math.max(fxCanvas.width, fxCanvas.height) * 0.75,
+        color: mainColor,
+        alpha: 1,
+        lineWidth: finishKey === 'XTREME' ? 16 : 10
+      });
+
+      const count = finishKey === 'XTREME' ? 110 : finishKey === 'BURST' ? 85 : 55;
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+        const speed = (finishKey === 'XTREME' ? 8 : 5) + Math.random() * 14;
+        particles.push({
+          x: cx,
+          y: cy,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          size: 3 + Math.random() * 6,
+          color: i % 3 === 0 ? sideColor : mainColor,
+          alpha: 1,
+          decay: 0.014 + Math.random() * 0.015,
+          shape: finishKey === 'BURST' ? 'shard' : 'circle',
+          rotation: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.25
+        });
+      }
+
+      if (finishKey === 'XTREME') {
+        for (let b = 0; b < 6; b++) {
+          const startX = Math.random() * fxCanvas.width;
+          const startY = Math.random() < 0.5 ? 0 : fxCanvas.height;
+          const points = [{ x: startX, y: startY }];
+          let curX = startX;
+          let curY = startY;
+          const steps = 8;
+          for (let s = 1; s <= steps; s++) {
+            const t = s / steps;
+            curX = startX + (cx - startX) * t + (Math.random() - 0.5) * 90;
+            curY = startY + (cy - startY) * t + (Math.random() - 0.5) * 90;
+            points.push({ x: curX, y: curY });
+          }
+          lightningBolts.push({
+            points,
+            alpha: 1,
+            color: b % 2 === 0 ? '#ffd700' : sideColor
+          });
+        }
+      }
+    }
+
+    function spawnChampionConfetti() {
+      const colors = ['#ffd700', '#00f0ff', '#ff2a55', '#a855f7', '#22c55e'];
+      for (let i = 0; i < 120; i++) {
+        particles.push({
+          x: Math.random() * fxCanvas.width,
+          y: -20 - Math.random() * 200,
+          vx: (Math.random() - 0.5) * 5,
+          vy: 3 + Math.random() * 6,
+          size: 5 + Math.random() * 6,
+          color: colors[i % colors.length],
+          alpha: 1,
+          decay: 0.005 + Math.random() * 0.005,
+          shape: 'shard',
+          rotation: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.2
+        });
+      }
+    }
+
+    function animateFxLoop() {
+      fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+
+      for (let i = shockwaves.length - 1; i >= 0; i--) {
+        const sw = shockwaves[i];
+        sw.radius += (sw.maxRadius - sw.radius) * 0.14;
+        sw.alpha -= 0.032;
+        if (sw.alpha <= 0) {
+          shockwaves.splice(i, 1);
+          continue;
+        }
+        fxCtx.save();
+        fxCtx.beginPath();
+        fxCtx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2);
+        fxCtx.strokeStyle = sw.color;
+        fxCtx.globalAlpha = Math.max(0, sw.alpha);
+        fxCtx.lineWidth = sw.lineWidth * sw.alpha;
+        fxCtx.stroke();
+        fxCtx.restore();
+      }
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vx *= 0.96;
+        p.vy *= 0.96;
+        p.rotation += p.vRot;
+        p.alpha -= p.decay;
+        if (p.alpha <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+        fxCtx.save();
+        fxCtx.globalAlpha = Math.max(0, p.alpha);
+        fxCtx.fillStyle = p.color;
+        fxCtx.translate(p.x, p.y);
+        fxCtx.rotate(p.rotation);
+        if (p.shape === 'shard') {
+          fxCtx.beginPath();
+          fxCtx.moveTo(-p.size, -p.size * 0.5);
+          fxCtx.lineTo(p.size, 0);
+          fxCtx.lineTo(-p.size * 0.4, p.size);
+          fxCtx.closePath();
+          fxCtx.fill();
+        } else {
+          fxCtx.beginPath();
+          fxCtx.arc(0, 0, p.size, 0, Math.PI * 2);
+          fxCtx.fill();
+        }
+        fxCtx.restore();
+      }
+
+      for (let i = lightningBolts.length - 1; i >= 0; i--) {
+        const bolt = lightningBolts[i];
+        bolt.alpha -= 0.05;
+        if (bolt.alpha <= 0) {
+          lightningBolts.splice(i, 1);
+          continue;
+        }
+        fxCtx.save();
+        fxCtx.globalAlpha = Math.max(0, bolt.alpha);
+        fxCtx.strokeStyle = bolt.color;
+        fxCtx.lineWidth = 4;
+        fxCtx.shadowColor = bolt.color;
+        fxCtx.shadowBlur = 18;
+        fxCtx.beginPath();
+        bolt.points.forEach((pt, idx) => {
+          if (idx === 0) fxCtx.moveTo(pt.x, pt.y);
+          else fxCtx.lineTo(pt.x, pt.y);
+        });
+        fxCtx.stroke();
+        fxCtx.restore();
+      }
+
+      requestAnimationFrame(animateFxLoop);
+    }
+    animateFxLoop();
+
+    /**
+     * =========================================================================
+     * 6. 3-2-1 GO! ... SHOOT! 獨立分拍發射倒數序列
+     * =========================================================================
+     */
+    let countdownTimers = [];
+
+    function clearCountdownTimers() {
+      countdownTimers.forEach(id => clearTimeout(id));
+      countdownTimers = [];
+    }
+
+    function startLaunchCountdown(isTest = false) {
+      if (state.isCountingDown) return;
+      if (!isTest && state.matchOver) return;
+
+      state.isCountingDown = true;
+      AudioFX.init();
+      VoiceRef.unlock();
+      clearCountdownTimers();
+
+      // 進入倒數後立刻隱藏發射按鈕與狀態列，避免擋住鏡頭
+      if (!isTest) {
+        els.btnStartBattle.classList.add('hidden');
+        els.battleStatusPill.classList.add('hidden');
+        // 從點擊倒數按鍵的那一刻立即開始錄影，完整記錄發射過程以供裁判檢視本回合是否成立
+        state.lastReplayLabel = `Round_${state.round}_${state.p1Name}_vs_${state.p2Name}`;
+        startRoundRecording();
+      } else {
+        els.battleStatusPill.classList.remove('hidden');
+        els.battleStatusPill.textContent = 'VOICE TEST • 測試官方英語發射口令';
+      }
+
+      els.countdownOverlay.classList.remove('hidden');
+
+      const isFast = state.cadence === 'fast';
+      const baseRate = isFast ? 1.24 : 1.08;
+      const steps = [
+        {
+          label: '3',
+          speech: 'Three!',
+          rate: baseRate,
+          pitch: 1.02,
+          color: 'text-cyan-300',
+          sizeClass: 'text-8xl sm:text-9xl md:text-[12rem]',
+          sfx: 'beep',
+          freq: 540,
+          delayAfter: isFast ? 860 : 1120
+        },
+        {
+          label: '2',
+          speech: 'Two!',
+          rate: baseRate + 0.03,
+          pitch: 1.1,
+          color: 'text-amber-300',
+          sizeClass: 'text-8xl sm:text-9xl md:text-[12rem]',
+          sfx: 'beep',
+          freq: 600,
+          delayAfter: isFast ? 860 : 1120
+        },
+        {
+          label: '1',
+          speech: 'One!',
+          rate: baseRate + 0.06,
+          pitch: 1.18,
+          color: 'text-rose-400',
+          sizeClass: 'text-8xl sm:text-9xl md:text-[12rem]',
+          sfx: 'beep',
+          freq: 680,
+          delayAfter: isFast ? 900 : 1160
+        },
+        {
+          label: 'GO!',
+          speech: 'Go!!',
+          rate: baseRate + 0.1,
+          pitch: 1.25,
+          color: 'text-amber-300 drop-shadow-[0_0_35px_rgba(255,215,0,0.95)]',
+          sizeClass: 'text-7xl sm:text-9xl md:text-[11rem]',
+          sfx: 'go',
+          delayAfter: isFast ? 680 : 880
+        },
+        {
+          label: 'SHOOT!',
+          speech: 'Shoot!!',
+          rate: baseRate + 0.14,
+          pitch: 1.32,
+          color: 'text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-yellow-300 to-rose-500',
+          sizeClass: 'text-5xl sm:text-7xl md:text-[8.5rem]',
+          sfx: 'shoot',
+          delayAfter: isFast ? 820 : 1040
+        }
+      ];
+
+      let idx = 0;
+
+      function triggerStep() {
+        if (idx >= steps.length) {
+          els.countdownOverlay.classList.add('hidden');
+          els.countdownText.style.animationDuration = '';
+          state.isCountingDown = false;
+          if (!isTest) {
+            state.battleActive = true;
+            // 倒數結束後，底部勝利方式控制台才彈出供裁判計分
+            els.scoreControlFooter.classList.remove('hidden');
+          } else {
+            els.battleStatusPill.textContent = 'READY • 點擊開始 3-2-1 GO... SHOOT!';
+          }
+          return;
+        }
+
+        const step = steps[idx];
+        els.countdownText.className = `font-orbitron font-black italic tracking-tighter pr-4 sm:pr-6 leading-none whitespace-nowrap ${step.sizeClass} ${step.color}`;
+        els.countdownText.textContent = step.label;
+        // 讓文字在畫面上停留時間略長於切換間隔，配合語音讀完才淡出
+        els.countdownText.style.animationDuration = `${step.delayAfter + 120}ms`;
+
+        void els.countdownText.offsetWidth;
+        els.countdownText.classList.add('animate-count-pop');
+
+        VoiceRef.speak(step.speech, step.rate, step.pitch, true);
+
+        if (step.sfx === 'go') {
+          AudioFX.playGoBeat();
+          spawnGoPulse();
+        } else if (step.sfx === 'shoot') {
+          AudioFX.playShootBlast();
+          spawnLaunchShockwave();
+          els.appRoot.classList.remove('shake-active');
+          void els.appRoot.offsetWidth;
+          els.appRoot.classList.add('shake-active');
+        } else {
+          AudioFX.playBeep(step.freq, 0.16, 'triangle', 0.28);
+        }
+
+        idx++;
+        const tId = setTimeout(triggerStep, step.delayAfter);
+        countdownTimers.push(tId);
+      }
+
+      triggerStep();
+    }
+
+    /**
+     * =========================================================================
+     * 7. 計分判定、英語勝利播報與賽末冠軍結算
+     * =========================================================================
+     */
+    function recordFinish(playerNum, finishKey) {
+      if (state.isCountingDown || state.matchOver) return;
+
+      const finish = FINISH_TYPES[finishKey];
+      if (!finish) return;
+
+      const winnerName = playerNum === 1 ? state.p1Name : state.p2Name;
+
+      state.history.push({
+        round: state.round,
+        playerNum,
+        winnerName,
+        finishKey,
+        zhTitle: finish.zhTitle,
+        enTitle: finish.enTitle,
+        points: finish.points,
+        prevP1: state.p1Score,
+        prevP2: state.p2Score
+      });
+
+      if (playerNum === 1) {
+        state.p1Score += finish.points;
+      } else {
+        state.p2Score += finish.points;
+      }
+
+      AudioFX.playFinishSound(finishKey);
+      const finishPitch = finishKey === 'XTREME' ? 1.36 : finishKey === 'BURST' ? 1.28 : 1.18;
+      const finishRate = finishKey === 'XTREME' ? 1.22 : 1.15;
+      VoiceRef.speak(`${finish.voiceCall} ${winnerName}!`, finishRate, finishPitch, true);
+
+      spawnFinishParticles(finishKey, playerNum);
+      if (finishKey === 'BURST' || finishKey === 'XTREME') {
+        els.appRoot.classList.remove('shake-active');
+        void els.appRoot.offsetWidth;
+        els.appRoot.classList.add('shake-active');
+      }
+
+      state.lastReplayLabel = `Round_${state.round}_${winnerName}_${finish.enTitle.replace(/\s+/g, '_')}`;
+      if (state.isRecording) {
+        setTimeout(() => stopRoundRecording(true), 700);
+      }
+
+      showFinishBanner(winnerName, finish, playerNum);
+
+      state.round++;
+      state.battleActive = false;
+      // 回合結束判定勝利後，收起底部勝利按鈕，避免佔用鏡頭視野
+      els.scoreControlFooter.classList.add('hidden');
+      renderUI();
+
+      if (state.p1Score >= state.targetScore || state.p2Score >= state.targetScore) {
+        state.matchOver = true;
+        const isP1Win = state.p1Score >= state.targetScore;
+        const championName = isP1Win ? state.p1Name : state.p2Name;
+
+        els.battleStatusPill.classList.remove('hidden');
+        els.battleStatusPill.textContent = `MATCH OVER • ${championName} 獲得勝利！可先回放最後一局或查看結算`;
+        els.matchEndActionGroup.classList.remove('hidden');
+
+        AudioFX.playChampionFanfare();
+        spawnChampionConfetti();
+        VoiceRef.speak(`Match over!! ${championName} wins the battle!!`, 1.16, 1.3, true);
+      } else {
+        setTimeout(() => {
+          if (!state.matchOver && !state.battleActive) {
+            els.btnStartBattle.classList.remove('hidden');
+            els.battleStatusPill.classList.remove('hidden');
+            els.battleStatusPill.textContent = `ROUND ${state.round} READY • 點擊開始下一次倒數`;
+          }
+        }, 1200);
+      }
+    }
+
+    function showFinishBanner(winnerName, finish, playerNum) {
+      els.finishBannerOverlay.classList.remove('hidden');
+      els.finishBannerBox.className = `px-8 py-5 sm:px-14 sm:py-7 rounded-2xl border-2 text-center ${finish.bannerBg}`;
+      els.finishWinnerTag.className = `text-sm sm:text-lg font-black tracking-widest uppercase mb-1 ${playerNum === 1 ? 'text-cyan-200' : 'text-rose-200'}`;
+      els.finishWinnerTag.textContent = `${winnerName} SCORES!`;
+      els.finishTitleMain.className = `font-orbitron font-black text-3xl sm:text-6xl tracking-wider italic drop-shadow-lg ${finish.titleColor}`;
+      els.finishTitleMain.textContent = `${finish.enTitle}!`;
+      els.finishSubTag.textContent = `${finish.zhTitle} • +${finish.points} ${finish.points > 1 ? 'POINTS' : 'POINT'}`;
+
+      void els.finishBannerBox.offsetWidth;
+      els.finishBannerBox.classList.add('animate-banner-slash');
+
+      setTimeout(() => {
+        els.finishBannerOverlay.classList.add('hidden');
+      }, 1850);
+    }
+
+    function triggerChampionCelebration() {
+      const isP1Win = state.p1Score >= state.targetScore;
+      const championName = isP1Win ? state.p1Name : state.p2Name;
+
+      document.getElementById('winnerNameText').textContent = `${championName} WINS!`;
+      document.getElementById('finalP1Score').textContent = state.p1Score;
+      document.getElementById('finalP2Score').textContent = state.p2Score;
+
+      const p1Moves = state.history.filter(h => h.playerNum === 1);
+      const p2Moves = state.history.filter(h => h.playerNum === 2);
+      const countByType = (arr, type) => arr.filter(x => x.finishKey === type).length;
+
+      document.getElementById('matchStatsBox').innerHTML = `
+        <div class="font-bold text-amber-300 mb-1">總回合數：${state.history.length} 回合 (目標 ${state.targetScore} 分制)</div>
+        <div class="flex justify-between text-cyan-300">
+          <span>${state.p1Name} 戰績：</span>
+          <span>持久 ${countByType(p1Moves,'SPIN')} • 擊飛 ${countByType(p1Moves,'OVER')} • 爆裂 ${countByType(p1Moves,'BURST')} • 極限 ${countByType(p1Moves,'XTREME')}</span>
+        </div>
+        <div class="flex justify-between text-rose-300">
+          <span>${state.p2Name} 戰績：</span>
+          <span>持久 ${countByType(p2Moves,'SPIN')} • 擊飛 ${countByType(p2Moves,'OVER')} • 爆裂 ${countByType(p2Moves,'BURST')} • 極限 ${countByType(p2Moves,'XTREME')}</span>
+        </div>
+      `;
+
+      els.championModal.classList.remove('hidden');
+      AudioFX.playChampionFanfare();
+      spawnChampionConfetti();
+    }
+
+    // 平手 / 重賽
+    function recordDraw() {
+      if (state.isCountingDown || state.matchOver) return;
+      AudioFX.playBeep(440, 0.15, 'sine', 0.25);
+      VoiceRef.speak('Draw! Rematch!', 1.02, 0.86, true);
+
+      if (state.isRecording) {
+        state.lastReplayLabel = `Round_${state.round}_DRAW`;
+        stopRoundRecording(true);
+      }
+
+      state.battleActive = false;
+      els.scoreControlFooter.classList.add('hidden');
+      els.btnStartBattle.classList.remove('hidden');
+      els.battleStatusPill.classList.remove('hidden');
+      els.battleStatusPill.textContent = `ROUND ${state.round} DRAW • 點擊開始重新發射`;
+      showToast('Draw! 本回合平手 (0分)，請重新發射！');
+    }
+
+    // 撤銷上一步
+    function undoLastAction() {
+      if (state.history.length === 0 || state.isCountingDown) return;
+      const last = state.history.pop();
+      state.p1Score = last.prevP1;
+      state.p2Score = last.prevP2;
+      state.round = last.round;
+      state.matchOver = false;
+      state.battleActive = false;
+      els.championModal.classList.add('hidden');
+      els.matchEndActionGroup.classList.add('hidden');
+      els.scoreControlFooter.classList.add('hidden');
+      els.btnStartBattle.classList.remove('hidden');
+      els.battleStatusPill.classList.remove('hidden');
+      els.battleStatusPill.textContent = `ROUND ${state.round} READY • 點擊開始倒數`;
+      renderUI();
+      showToast(`已撤銷：${last.winnerName} 的 ${last.zhTitle}`);
+    }
+
+    // 重置整場比賽
+    function resetMatch(keepSettings = true) {
+      clearCountdownTimers();
+      stopRoundRecording(false);
+      state.p1Score = 0;
+      state.p2Score = 0;
+      state.round = 1;
+      state.history = [];
+      state.matchOver = false;
+      state.isCountingDown = false;
+      state.battleActive = false;
+      els.championModal.classList.add('hidden');
+      els.matchEndActionGroup.classList.add('hidden');
+      els.finishBannerOverlay.classList.add('hidden');
+      els.countdownOverlay.classList.add('hidden');
+      els.scoreControlFooter.classList.add('hidden');
+      els.btnStartBattle.classList.remove('hidden');
+      els.battleStatusPill.classList.remove('hidden');
+      els.battleStatusPill.textContent = 'READY • 點擊開始 3-2-1 GO... SHOOT!';
+      renderUI();
+      if (keepSettings) {
+        showToast('New Match Ready! 新的一局已準備就緒');
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 8. UI 渲染與事件綁定
+     * =========================================================================
+     */
+    function renderScoreDots(container, current, target, activeColorClass) {
+      container.innerHTML = '';
+      for (let i = 1; i <= target; i++) {
+        const dot = document.createElement('span');
+        const filled = i <= current;
+        dot.className = `h-2 rounded-full transition-all duration-300 ${
+          filled ? `w-4 sm:w-5 ${activeColorClass}` : 'w-2 bg-slate-700/80'
+        }`;
+        container.appendChild(dot);
+      }
+    }
+
+    function renderUI() {
+      els.p1NameDisplay.textContent = state.p1Name;
+      els.p2NameDisplay.textContent = state.p2Name;
+      els.p1PadLabel.textContent = state.p1Name;
+      els.p2PadLabel.textContent = state.p2Name;
+      els.p1ScoreDisplay.textContent = state.p1Score;
+      els.p2ScoreDisplay.textContent = state.p2Score;
+      els.targetBadge.textContent = `${state.targetScore}分制`;
+      els.roundBadge.textContent = `R${state.round}`;
+      els.langLabel.textContent = state.cadence === 'standard' ? 'EN標準' : 'EN快速';
+      els.btnUndo.disabled = state.history.length === 0;
+
+      renderScoreDots(els.p1Dots, state.p1Score, state.targetScore, 'bg-cyan-400 shadow-[0_0_8px_#00f0ff]');
+      renderScoreDots(els.p2Dots, state.p2Score, state.targetScore, 'bg-rose-500 shadow-[0_0_8px_#ff2a55]');
+    }
+
+    function renderHistoryLog() {
+      if (state.history.length === 0) {
+        els.logListContainer.innerHTML = '<div class="text-center text-slate-400 text-sm py-8">尚未有得分紀錄，點擊發射開始第一回合！</div>';
+        return;
+      }
+      els.logListContainer.innerHTML = state.history
+        .slice()
+        .reverse()
+        .map(item => {
+          const isP1 = item.playerNum === 1;
+          return `
+            <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/90 border ${isP1 ? 'border-cyan-500/40' : 'border-rose-500/40'}">
+              <div>
+                <span class="text-[10px] font-orbitron text-slate-400 mr-2">ROUND ${item.round}</span>
+                <span class="font-black text-sm ${isP1 ? 'text-cyan-300' : 'text-rose-300'}">${item.winnerName}</span>
+                <div class="text-xs text-slate-300 mt-0.5">${item.enTitle} (${item.zhTitle})</div>
+              </div>
+              <div class="font-orbitron font-black text-base text-amber-300">+${item.points}</div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      els.toastMessage.textContent = msg;
+      els.toastMessage.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        els.toastMessage.classList.add('hidden');
+      }, 2600);
+    }
+
+    // 綁定主要按鈕事件
+    els.btnStartBattle.addEventListener('click', () => startLaunchCountdown(false));
+    els.btnDraw.addEventListener('click', recordDraw);
+    els.btnUndo.addEventListener('click', undoLastAction);
+
+    // 鏡頭開關與前後切換
+    els.btnToggleCam.addEventListener('click', () => {
+      if (state.cameraActive) {
+        stopCamera();
+      } else {
+        startCamera(true);
+      }
+    });
+
+    els.btnCenterEnableCam.addEventListener('click', () => {
+      startCamera(true);
+    });
+
+    els.btnSwitchFacing.addEventListener('click', () => {
+      state.facingMode = state.facingMode === 'environment' ? 'user' : 'environment';
+      state.mirrorCamera = state.facingMode === 'user';
+      document.getElementById('btnMirrorCam').textContent = `鏡像: ${state.mirrorCamera ? '開啟' : '關閉'}`;
+      startCamera(true);
+    });
+
+    els.btnSwitchFacing.addEventListener('click', () => {
+      state.facingMode = state.facingMode === 'environment' ? 'user' : 'environment';
+      state.mirrorCamera = state.facingMode === 'user';
+      document.getElementById('btnMirrorCam').textContent = `鏡像: ${state.mirrorCamera ? '開啟' : '關閉'}`;
+      startCamera();
+    });
+
+    // 快速切換英語標準/快速節奏
+    els.btnToggleLang.addEventListener('click', () => {
+      state.cadence = state.cadence === 'standard' ? 'fast' : 'standard';
+      renderUI();
+      const msg = state.cadence === 'standard'
+        ? '已切換為慢速標準節奏 (3-2-1 Go... Shoot!)'
+        : '已切換為適中賽事節奏';
+      VoiceRef.speak(state.cadence === 'standard' ? 'Standard cadence!' : 'Fast cadence!', 1.02, 0.86);
+      showToast(msg);
+    });
+
+    // 精彩回放與儲存影片控制 (點擊時若仍在錄影則立即結束錄影並回放本回合片段)
+    els.btnOpenReplay.addEventListener('click', stopAndOpenReplay);
+    els.btnQuickReplayFooter.addEventListener('click', stopAndOpenReplay);
+    els.btnChampionReplay.addEventListener('click', stopAndOpenReplay);
+    els.btnShowChampionModal.addEventListener('click', triggerChampionCelebration);
+
+    document.getElementById('btnCloseReplay').addEventListener('click', () => {
+      els.replayVideoPlayer.pause();
+      els.replayModal.classList.add('hidden');
+    });
+
+    document.querySelectorAll('.replay-speed-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const speed = Number(btn.dataset.speed);
+        els.replayVideoPlayer.playbackRate = speed;
+        highlightReplaySpeedBtn(speed);
+      });
+    });
+
+    document.getElementById('btnDownloadReplay').addEventListener('click', downloadReplayVideo);
+
+    // 全螢幕並嘗試鎖定橫屏方向
+    document.getElementById('btnFullscreen').addEventListener('click', async () => {
+      try {
+        if (!document.fullscreenElement) {
+          await document.documentElement.requestFullscreen();
+          if (screen.orientation && screen.orientation.lock) {
+            await screen.orientation.lock('landscape').catch(() => {});
+          }
+          showToast('已進入全螢幕橫屏模式');
+        } else {
+          await document.exitFullscreen();
+        }
+      } catch (e) {
+        showToast('請將手機橫放以使用橫屏賽場介面');
+      }
+    });
+
+    // 關閉直屏提示橫幅
+    document.getElementById('btnDismissPortrait').addEventListener('click', () => {
+      document.getElementById('portraitNotice').style.display = 'none';
+    });
+
+    // 一鍵半透明隱身 HUD 切換 (不阻擋陀螺戰鬥視線)
+    document.getElementById('btnToggleHudFade').addEventListener('click', () => {
+      els.appRoot.classList.toggle('hud-minimized');
+      const isMin = els.appRoot.classList.contains('hud-minimized');
+      showToast(isMin ? '已開啟半透明視角，最大化陀螺戰鬥視野' : '已恢復正常 HUD 顯示');
+    });
+
+    // 分享連結與下載手機版獨立 App 彈窗控制
+    document.getElementById('btnOpenShare').addEventListener('click', () => {
+      const currentUrl = window.location.href;
+      const inputEl = document.getElementById('shareUrlInput');
+      if (currentUrl.startsWith('http')) {
+        inputEl.value = currentUrl;
+      } else {
+        inputEl.value = '請使用下方「立即下載 App」傳送檔案，或部署至網頁託管取得公開網址';
+      }
+      els.shareModal.classList.remove('hidden');
+    });
+
+    document.getElementById('btnCloseShare').addEventListener('click', () => {
+      els.shareModal.classList.add('hidden');
+    });
+
+    document.getElementById('btnCopyShareUrl').addEventListener('click', () => {
+      const inputEl = document.getElementById('shareUrlInput');
+      inputEl.select();
+      inputEl.setSelectionRange(0, 99999);
+      try {
+        document.execCommand('copy');
+        showToast('已複製分享連結！');
+      } catch (e) {
+        showToast('請長按上方網址列手動複製');
+      }
+    });
+
+    document.getElementById('btnNativeShare').addEventListener('click', async () => {
+      const shareUrl = window.location.href.startsWith('http') ? window.location.href : '';
+      if (navigator.share && shareUrl) {
+        try {
+          await navigator.share({
+            title: 'BEYBLADE X AR 裁判計分系統',
+            text: '一起用手機開啟 AR 鏡頭玩爆旋陀螺 X 官方計分與慢動作回放！',
+            url: shareUrl
+          });
+        } catch (e) {}
+      } else {
+        showToast('目前為預覽環境，請點擊上方「立即下載 App」直接傳送檔案給好友！');
+      }
+    });
+
+    document.getElementById('btnDownloadStandaloneApp').addEventListener('click', () => {
+      try {
+        const fullHtml = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+        const blob = new Blob([fullHtml], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'BeybladeX_AR_Referee_App.html';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+        showToast('已下載獨立版 App！用手機瀏覽器開啟並「加入主畫面」即可像原生 App 使用');
+      } catch (e) {
+        showToast('下載失敗，請嘗試使用瀏覽器的儲存網頁功能');
+      }
+    });
+
+    // 設定彈窗控制
+    let tempTargetScore = state.targetScore;
+    let tempCadence = state.cadence;
+
+    document.getElementById('btnOpenSettings').addEventListener('click', () => {
+      document.getElementById('inputP1Name').value = state.p1Name;
+      document.getElementById('inputP2Name').value = state.p2Name;
+      tempTargetScore = state.targetScore;
+      tempCadence = state.cadence;
+      highlightSettingButtons();
+      els.settingsModal.classList.remove('hidden');
+    });
+
+    document.getElementById('btnCloseSettings').addEventListener('click', () => {
+      els.settingsModal.classList.add('hidden');
+    });
+
+    function highlightSettingButtons() {
+      document.querySelectorAll('.score-opt-btn').forEach(btn => {
+        const val = Number(btn.dataset.score);
+        if (val === tempTargetScore) {
+          btn.className = 'score-opt-btn py-2 rounded-xl border font-orbitron font-black text-sm transition bg-amber-500/30 border-amber-400 text-amber-200';
+        } else {
+          btn.className = 'score-opt-btn py-2 rounded-xl border font-orbitron font-black text-sm transition bg-slate-900/80 border-slate-700 text-slate-300';
+        }
+      });
+      document.querySelectorAll('.cadence-opt-btn').forEach(btn => {
+        const val = btn.dataset.cadence;
+        if (val === tempCadence) {
+          btn.className = 'cadence-opt-btn py-2.5 rounded-xl border font-bold text-sm transition bg-indigo-600/30 border-indigo-400 text-white';
+        } else {
+          btn.className = 'cadence-opt-btn py-2.5 rounded-xl border font-bold text-sm transition bg-slate-900/80 border-slate-700 text-slate-300';
+        }
+      });
+    }
+
+    document.querySelectorAll('.score-opt-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        tempTargetScore = Number(btn.dataset.score);
+        highlightSettingButtons();
+      });
+    });
+
+    document.querySelectorAll('.cadence-opt-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        tempCadence = btn.dataset.cadence;
+        highlightSettingButtons();
+      });
+    });
+
+    document.getElementById('btnTestVoice').addEventListener('click', () => {
+      state.cadence = tempCadence;
+      els.settingsModal.classList.add('hidden');
+      startLaunchCountdown(true);
+    });
+
+    document.getElementById('btnMirrorCam').addEventListener('click', (e) => {
+      state.mirrorCamera = !state.mirrorCamera;
+      e.target.textContent = `鏡像: ${state.mirrorCamera ? '開啟' : '關閉'}`;
+      updateCameraMirror();
+    });
+
+    document.getElementById('btnSaveSettings').addEventListener('click', () => {
+      const p1 = document.getElementById('inputP1Name').value.trim() || 'Blader A';
+      const p2 = document.getElementById('inputP2Name').value.trim() || 'Blader B';
+      state.p1Name = p1;
+      state.p2Name = p2;
+      state.targetScore = tempTargetScore;
+      state.cadence = tempCadence;
+      els.settingsModal.classList.add('hidden');
+      renderUI();
+      showToast('設定已更新！');
+    });
+
+    document.getElementById('btnResetMatch').addEventListener('click', () => {
+      els.settingsModal.classList.add('hidden');
+      resetMatch(true);
+    });
+
+    // 紀錄彈窗控制
+    document.getElementById('btnOpenLog').addEventListener('click', () => {
+      renderHistoryLog();
+      els.logModal.classList.remove('hidden');
+    });
+
+    document.getElementById('btnCloseLog').addEventListener('click', () => {
+      els.logModal.classList.add('hidden');
+    });
+
+    // 冠軍彈窗控制
+    document.getElementById('btnRematch').addEventListener('click', () => {
+      resetMatch(true);
+    });
+
+    document.getElementById('btnNewSetup').addEventListener('click', () => {
+      resetMatch(false);
+      els.settingsModal.classList.remove('hidden');
+    });
+
+    // 初始化介面、嘗試鎖定橫屏與自動啟動鏡頭
+    window.addEventListener('load', () => {
+      renderUI();
+      if (screen.orientation && screen.orientation.lock) {
+        screen.orientation.lock('landscape').catch(() => {});
+      }
+      startCamera();
+    });
+  </script>
+</body>
+</html>
